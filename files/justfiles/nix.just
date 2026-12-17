@@ -158,12 +158,17 @@ update-home-manager:
         exit 1
     fi
     git -C "$DIR" pull --ff-only
+    # -b bak: a Home Manager release can start managing a file it never touched
+    # before (e.g. 26.11 taking over ~/.zprofile from Fedora's skel), which
+    # otherwise aborts activation with "existing file would be clobbered" on a
+    # routine update. Matches setup-home-manager below.
+    #
     # falls back to a one-shot `nix run` if home-manager is not in the user profile
     # yet — which is the case on the very first switch, before it installs itself
     if command -v home-manager >/dev/null 2>&1; then
-        home-manager switch --flake "$DIR#$USER"
+        home-manager switch --flake "$DIR#$USER" -b bak
     else
-        nix run "home-manager/{{ hm_release }}" -- switch --flake "$DIR#$USER"
+        nix run "home-manager/{{ hm_release }}" -- switch --flake "$DIR#$USER" -b bak
     fi
 
 # Start a per-project dev shell: copies a flake.nix + .envrc into this directory
