@@ -171,8 +171,8 @@ update-home-manager:
         nix run "home-manager/{{ hm_release }}" -- switch --flake "$DIR#$USER" -b bak
     fi
 
-# Start a per-project dev shell: copies a flake.nix + .envrc into this directory
-create-flake language="":
+# Start a per-project dev shell: copies a flake.nix + .envrc into this directory. Extras (e.g. containers) are optional add-ons
+create-flake language="" *extras:
     #!/usr/bin/env bash
     set -euo pipefail
     if [[ -e "{{ nix_env }}" ]]; then
@@ -208,11 +208,24 @@ create-flake language="":
 
     IN="{{ language }}"
     if [[ -z "$IN" ]]; then
-        echo "Usage: ujust create-flake <language>"
+        echo "Usage: ujust create-flake <language> [extra...]"
         echo
         list_templates
+        echo
+        "$DIR/extras/install.sh" --list
         exit 1
     fi
+
+    # Checked now rather than after `nix flake init`, so a typo in an extra does not
+    # leave a half-created project behind. The list lives in nix-config, not here.
+    for X in {{ extras }}; do
+        if [[ ! -d "$DIR/extras/$X" ]]; then
+            echo "No extra called '$X'." >&2
+            echo >&2
+            "$DIR/extras/install.sh" --list >&2
+            exit 1
+        fi
+    done
 
     # Nicknames only. Anything else is passed through as a template name, so a new
     # template added to the flake works here without touching this recipe.
@@ -245,12 +258,18 @@ create-flake language="":
     if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
         # Nix ignores untracked files in a git repository, so an un-added
         # flake.nix fails to evaluate with a confusing "does not exist".
-        git add flake.nix .envrc
-        echo "Staged flake.nix and .envrc (nix ignores untracked files)."
+        git add flake.nix .envrc extras
+        echo "Staged flake.nix, .envrc and extras/ (nix ignores untracked files)."
         if ! grep -qs '^\.direnv/\?$' .gitignore; then
             echo ".direnv/" >>.gitignore
             echo "Added .direnv/ to .gitignore (direnv's cache; not yours to commit)."
         fi
+    fi
+
+    # After the staging above: install.sh stages what it adds, and the extras must
+    # be in place before direnv first evaluates the shell.
+    if [[ -n "{{ extras }}" ]]; then
+        "$DIR/extras/install.sh" {{ extras }}
     fi
 
     if command -v direnv >/dev/null 2>&1; then
@@ -267,6 +286,27 @@ create-flake language="":
     echo "    press enter        # direnv loads the shell on the next prompt. The"
     echo "                       # first load builds the toolchain, so it is slow once"
     echo "    nix flake update   # later, to move the pinned versions forward"
+
+# Add optional extras (e.g. containers) to a project that already has a dev shell. No argument lists them
+add-flake-extra *extras:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # same reason as in create-flake: the recipe runs from the justfile's directory
+    cd "{{ invocation_directory() }}"
+
+    DIR="$HOME/{{ nix_config_dir }}"
+    if [[ ! -x "$DIR/extras/install.sh" ]]; then
+        echo "$DIR/extras/install.sh not found. Run 'ujust setup-home-manager' first," >&2
+        echo "or 'git pull' in $DIR if it predates extras." >&2
+        exit 1
+    fi
+    if [[ -z "{{ extras }}" ]]; then
+        echo "Usage: ujust add-flake-extra <extra>..."
+        echo
+        "$DIR/extras/install.sh" --list
+        exit 1
+    fi
+    "$DIR/extras/install.sh" {{ extras }}
 
 # Make zsh your login shell (the base image ships no chsh)
 set-default-shell:
