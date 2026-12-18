@@ -58,6 +58,12 @@ modules:
         # the nixbld build users. See docs/SETUP.md.
         - nix
         - nix-daemon # multi-user mode; the store is shared, builds run as nixbld-*
+        # Docker compatibility on top of the Podman the base image already has. The
+        # engine stays Podman (rootless, no root daemon); these make Docker-shaped
+        # tooling work against it. A flake cannot ship any of this: it needs a
+        # systemd socket, setuid newuidmap and a sysctl. See docs/SETUP.md.
+        - podman-docker # `docker` -> podman, and /run/docker.sock for the rootful socket
+        - docker-compose # compose v2; talks to Podman's API socket via DOCKER_HOST
 
   # /nix comes from the RPM but the image root is read-only, so the store needs a
   # writable filesystem over it. nix-store.sh has the SELinux half of that, the two
@@ -104,6 +110,12 @@ modules:
         # This is also what /usr/share/doc/nix-core/README.fedora.md tells you to do:
         # `systemctl enable --now nix-daemon`, with no mention of the socket.
         - nix-daemon.socket
+    user:
+      enabled:
+        # the rootless API socket DOCKER_HOST points at (files/system/usr/lib/
+        # environment.d/60-docker-host.conf). Socket-activated, so it costs
+        # nothing until something talks to it
+        - podman.socket
 
   # nerd font installed system-wide so fontconfig serves it to non-Nix apps too
   - type: fonts
