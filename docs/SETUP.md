@@ -75,6 +75,32 @@ packages = with pkgs; [ nodejs_22 pnpm ];
 
 `direnv` and `nix-direnv` (which caches the shells and keeps a gcroot, so `nix store gc` doesn't undo the first build) come from your Home Manager config, so all of this works with no extra setup.
 
+### Extras: containers
+
+Optional add-ons go on the end of the same command, or onto a project that already has a flake:
+
+```bash
+ujust create-flake java containers           # new project, with the extra
+ujust add-flake-extra containers             # existing project
+ujust add-flake-extra                        # no argument lists them
+```
+
+| Extra | Adds |
+|---|---|
+| `containers` | `hadolint`, `dive`, `lazydocker`, a `compose.yaml` stub, and a shell-entry warning if the container socket is missing |
+
+An extra never overwrites a file that is already there, so re-running is safe. The definitions live in `nix-config` (`extras/`), for the same reason the templates do.
+
+### Docker and compose
+
+`docker` and `docker compose` work, but the engine is the rootless Podman that Fedora Atomic ships — there is no Docker daemon. This part is in the image, not in a flake, because it needs things a dev shell cannot create: a systemd user socket (`podman.socket`), setuid `newuidmap`, and a sysctl.
+
+- `podman-docker` makes `docker` an alias for `podman`; `docker-compose` is the real compose v2 binary.
+- `DOCKER_HOST` points at `$XDG_RUNTIME_DIR/podman/podman.sock` ([`60-docker-host.conf`](../files/system/usr/lib/environment.d/60-docker-host.conf)), so compose, Testcontainers and IDE plugins use Podman's API unchanged. It is set for graphical sessions; a plain tty login needs `export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock`.
+- Ports from 80 up bind without root ([`99-unprivileged-ports.conf`](../files/system/usr/lib/sysctl.d/99-unprivileged-ports.conf)).
+- Bind mounts need `:Z` because of SELinux: `./data:/data:Z`.
+- Testcontainers may also want `TESTCONTAINERS_RYUK_DISABLED=true`.
+
 **VS Code:** launch it as `code .` from a terminal that's already inside the directory, so it inherits the dev shell. If you launch it from the KDE menu instead, install the [direnv extension](https://marketplace.visualstudio.com/items?itemName=mkhl.direnv) so it picks the environment up itself.
 
 ## Where does a given thing go?
@@ -90,6 +116,7 @@ packages = with pkgs; [ nodejs_22 pnpm ];
 | other GUI apps (Firefox, Bitwarden) | `recipe.yml` (`default-flatpaks`) | updates independently of the image, doesn't bloat it |
 | IntelliJ | `nix-config` (`home.packages`) | it has to see nix dev shells, direnv and their JDKs, which a Flatpak sandbox can't. It's the one GUI app that comes from Nix |
 | Claude Code (`claude`) | `nix-config` (`home.packages`) | a CLI tool |
+| your Claude rules and skills (commits, PRs, issues, testing) | `nix-config` (`home/claude/`) | user-level and the same in every repo; Home Manager links them into `~/.claude/` |
 | a browser extension that must be on every install (Bitwarden, for passkeys) | `files/system/etc/opt/edge/policies/managed/` in this repo | Edge reads force-install policies from there; the extension can't be removed from the browser |
 | CLI tools | `nix-config` (`home.packages`) | unless it needs a system path or GL, then `recipe.yml` |
 | fonts | `recipe.yml` (`fonts`) | fontconfig should serve them to Flatpaks too |
@@ -97,6 +124,7 @@ packages = with pkgs; [ nodejs_22 pnpm ];
 | a KDE widget or theme that must exist for *all* users, or on the SDDM login screen | `recipe.yml` (`dnf`) | plasma-manager is per-user and explicitly won't touch the login screen (that needs root) |
 | Node 18 here, Node 24 there | `flake.nix` + `.envrc` in the project | the image has no per-directory concept; the recipe is global, always |
 | the starting point for one of those `flake.nix` files | `nix-config` (`templates/`) | `ujust create-flake` is a wrapper around `nix flake init -t`; the templates change often, and a change in the image costs a build and a reboot |
+| container engine, `docker`/`docker compose` commands | `recipe.yml` (`dnf`, `systemd`) | needs a systemd socket, setuid helpers and a sysctl. A flake only adds client tools (`extras/containers` in `nix-config`) |
 | a systemd unit or `/etc` file | `files/system/` in this repo | |
 | a CA certificate to trust | `files/system/usr/share/pki/ca-trust-source/anchors/` in this repo | [`ca-trust.sh`](../files/scripts/ca-trust.sh) rebuilds the bundle at build time. Firefox and Java keep their own stores and ignore it |
 | a kernel tunable (`sysctl`), e.g. the inotify limits | `files/system/usr/lib/sysctl.d/` in this repo | per-machine, needs root, and `/usr/lib` leaves `/etc/sysctl.d` free as your local override |

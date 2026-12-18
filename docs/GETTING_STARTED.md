@@ -310,7 +310,8 @@ ujust                             # list every shortcut, mine and Universal Blue
 ujust check-nix                   # is the image's Nix healthy? (store mount, daemon)
 ujust setup-home-manager          # clone + apply the nix-config repo (once)
 ujust update-home-manager         # pull + re-apply it (day to day)
-ujust create-flake <language>     # drop a dev shell into this project (csharp/java/kotlin/nodejs)
+ujust create-flake <language> [extra...]   # drop a dev shell into this project (csharp/java/kotlin/nodejs)
+ujust add-flake-extra <extra>...           # e.g. containers: add to an existing project
 ujust set-git-identity <username> # write ~/.config/git/identity from GitHub
 ujust set-default-shell           # switch login shell to zsh
 
