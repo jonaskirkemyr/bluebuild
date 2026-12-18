@@ -180,7 +180,7 @@ Yes — it really does rebuild every night. Four triggers, all in `.github/workf
 | `pull_request` | PRs | Validates a change without publishing to `latest`. |
 | `workflow_dispatch` | Manual button in the Actions tab | Force a rebuild whenever. |
 
-The nightly build is the point of the whole setup: **you get security updates without touching the recipe.** Your recipe pins Fedora 44, so nightly builds bring updated packages within F44, never a jump to F45.
+The nightly build is the point of the whole setup: **you get security updates without touching the recipe.** Your recipe pins Fedora 45, so nightly builds bring updated packages within F45, never a jump to F46.
 
 Two things about GitHub's scheduler worth knowing up front:
 

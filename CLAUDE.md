@@ -8,7 +8,7 @@ This repo is **layer 1** of a four-layer personal setup; **layer 2 is [`nix-conf
 
 **Coupling point to watch:** `files/justfiles/nix.just` hardcodes `hm_release := "release-XX.XX"`, the Home Manager branch used to bootstrap (`nix run home-manager/<branch>`) before `home-manager` exists on a fresh machine's `PATH`. This must always match the `home-manager.url` ref in `nix-config/flake.nix`. When nixpkgs/home-manager gets bumped in `nix-config`, bump this value here too, in the same change if possible — it's the one place the two repos' version strings have to agree.
 
-`image-version: 44` in `recipes/recipe.yml` pins the Fedora major deliberately — bump it only on purpose when a new Fedora release is out, never incidentally.
+`image-version: 45` in `recipes/recipe.yml` pins the Fedora major deliberately — bump it only on purpose when a new Fedora release is out, never incidentally.
 
 ## Working here
 
